@@ -1,0 +1,22 @@
+import React from 'react';
+import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import Producto from '../components/Producto';
+import Catalogo from '../components/Catalogo';
+import Contacto from '../components/Contacto';
+import Carrito from '../components/Carrito';
+import { formatoPrecio, agregarItem, cambiarCantidad, totalCarrito, validarContacto, validarProducto, validarUsuario, stockEditable } from '../utils/tienda';
+const producto = {id:1,codigo:'CAF001',nombre:'Café Colombia',categoria:'Café & Té',precio:12990,stock:10,imagen:'imagen.jpg'};
+const usuario = {run:'19011022K',nombre:'Ana Pérez',correo:'ana@gmail.com',rol:'Cliente'};
+afterEach(cleanup);
+describe('Gourmet & Co. - pruebas unitarias con Jasmine y Karma', () => {
+ it('1. formatea correctamente CLP y productos gratuitos',()=>{expect(formatoPrecio(12990)).toBe('$12.990');expect(formatoPrecio(0)).toBe('FREE');});
+ it('2. muestra un producto y comunica click a su padre (props y DOM)',()=>{const agregar=jasmine.createSpy('agregar');render(<Producto producto={producto} onAgregar={agregar}/>);expect(screen.getByText('Café Colombia')).toBeTruthy();fireEvent.click(screen.getByRole('button',{name:'Agregar al carrito'}));expect(agregar).toHaveBeenCalledOnceWith(producto);});
+ it('3. impide agregar un producto sin stock',()=>{const agregar=jasmine.createSpy('agregar');render(<Producto producto={{...producto,stock:0}} onAgregar={agregar}/>);fireEvent.click(screen.getByRole('button',{name:'Sin stock'}));expect(agregar).not.toHaveBeenCalled();});
+ it('4. filtra el catálogo al cambiar el estado del buscador',()=>{render(<Catalogo productos={[producto,{...producto,id:2,nombre:'Vino Reserva',categoria:'Vinos & Licores'}]} onAgregar={()=>{}}/>);fireEvent.change(screen.getByLabelText('Buscar producto'),{target:{value:'Colombia'}});expect(screen.getByText('Café Colombia')).toBeTruthy();expect(screen.queryByText('Vino Reserva')).toBeNull();});
+ it('5. agrega un producto y acumula cantidades sin mutar el estado original',()=>{const primero=agregarItem([],producto);const segundo=agregarItem(primero,producto);expect(segundo[0].cantidad).toBe(2);expect(primero[0].cantidad).toBe(1);});
+ it('6. disminuye cantidades, elimina al llegar a cero y calcula totales',()=>{const dos=[{...producto,cantidad:2}];expect(totalCarrito(dos)).toBe(25980);expect(cambiarCantidad(dos,1,-1)[0].cantidad).toBe(1);expect(cambiarCantidad(dos,1,-2)).toEqual([]);});
+ it('7. renderiza el carrito y permite vaciarlo (mock de callback)',()=>{const vaciar=jasmine.createSpy('vaciar');render(<Carrito visible carrito={[{...producto,cantidad:1}]} onCerrar={()=>{}} onCambiar={()=>{}} onEliminar={()=>{}} onVaciar={vaciar}/>);expect(screen.getAllByText('$12.990').length).toBe(2);fireEvent.click(screen.getByText('Vaciar carrito'));expect(vaciar).toHaveBeenCalled();});
+ it('8. valida contacto y muestra mensajes de error en el DOM',()=>{expect(validarContacto({nombre:'',correo:'malo@otro.com',comentario:''}).correo).toContain('dominio');render(<Contacto/>);fireEvent.click(screen.getByText('Enviar mensaje'));expect(screen.getByText('El nombre es obligatorio.')).toBeTruthy();expect(screen.getByText('El comentario es obligatorio.')).toBeTruthy();});
+ it('9. valida productos, stock entero, negativos y código duplicado',()=>{expect(validarProducto({...producto,precio:-1},[])).toBeTruthy();expect(validarProducto({...producto,stock:1.5},[])).toBeTruthy();expect(validarProducto(producto,[producto])).toContain('registrado');expect(validarProducto(producto,[producto],'CAF001')).toBe('');});
+ it('10. valida RUN/correo y regla de horario de stock',()=>{expect(validarUsuario({...usuario,run:'1.234-5'},[])).toContain('RUN');expect(validarUsuario({...usuario,correo:'otro@hotmail.com'},[])).toContain('dominio');expect(validarUsuario(usuario,[usuario])).toContain('existe');expect(stockEditable(0)).toBeFalse();expect(stockEditable(5)).toBeFalse();expect(stockEditable(6)).toBeTrue();});
+});
