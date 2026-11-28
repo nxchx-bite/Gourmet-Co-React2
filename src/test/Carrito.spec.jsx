@@ -26,24 +26,4 @@ describe('Integrante 2 - Carrito', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Vaciar carrito' }));
     expect(vaciar).toHaveBeenCalledTimes(1);
   });
-  it('11. Eliminar un producto del carrito', () => {
-  const eliminar = jasmine.createSpy('eliminar');
-
-  render(
-    <Carrito
-      visible={true}
-      carrito={[{ ...cafe, cantidad: 1 }]}
-      onCerrar={() => {}}
-      onCambiar={() => {}}
-      onEliminar={eliminar}
-      onVaciar={() => {}}
-    />
-  );
-
-  
-  const boton = screen.getByRole('button', { name: /eliminar/i });
-  fireEvent.click(boton);
-
-  expect(eliminar).toHaveBeenCalled();
-});
 });

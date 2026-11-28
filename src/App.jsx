@@ -2,7 +2,7 @@
 import './App.css';
 import { useEffect, useState } from 'react';
 
-import iniciales from './data/productos.json';
+import useProductos from './hooks/useProductos';
 import usuariosIniciales from './data/usuarios.json';
 
 import Header from './components/Header';
@@ -33,9 +33,16 @@ function cargar(clave, defecto) {
 export default function App() {
   const [pagina, setPagina] = useState('tienda');
 
-  const [productos, setProductos] = useState(() =>
-    cargar('gourmetProductosReact', iniciales)
-  );
+  // El catálogo se carga desde Spring Boot; ya no desde productos.json.
+  const {
+    productos,
+    cargando: cargandoProductos,
+    error: errorProductos,
+    recargar: recargarProductos,
+    crear: crearProducto,
+    actualizar: actualizarProducto,
+    eliminar: eliminarProducto
+  } = useProductos();
 
   const [usuarios, setUsuarios] = useState(() =>
     cargar('gourmetUsuariosReact', usuariosIniciales)
@@ -49,14 +56,8 @@ export default function App() {
   const [mensajeStock, setMensajeStock] = useState('');
   const [sesionAdmin, setSesionAdmin] = useState(false);
 
-  // Guardar productos, usuarios y carrito.
-  useEffect(() => {
-    localStorage.setItem(
-      'gourmetProductosReact',
-      JSON.stringify(productos)
-    );
-  }, [productos]);
-
+  // Usuarios y carrito siguen guardándose localmente en esta etapa.
+  // Los productos se guardan de forma persistente en MongoDB Atlas.
   useEffect(() => {
     localStorage.setItem(
       'gourmetUsuariosReact',
@@ -189,6 +190,28 @@ export default function App() {
         </div>
       )}
 
+      {/* Estado de la consulta REST: no mostrar productos antiguos cuando falla. */}
+      {cargandoProductos && (
+        <div className="container mt-3" role="status">
+          Cargando productos desde MongoDB Atlas...
+        </div>
+      )}
+
+      {errorProductos && (
+        <div className="container mt-3" role="alert">
+          <div className="alert alert-danger">
+            {errorProductos}
+            <button
+              type="button"
+              className="btn btn-outline-danger btn-sm ms-3"
+              onClick={recargarProductos}
+            >
+              Reintentar
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Contenido principal */}
       {pagina === 'acceso' ? (
         <Acceso
@@ -198,16 +221,18 @@ export default function App() {
       ) : pagina === 'admin' && sesionAdmin ? (
         <Admin
           productos={productos}
-          onProductos={setProductos}
+          onCrearProducto={crearProducto}
+          onActualizarProducto={actualizarProducto}
+          onEliminarProducto={eliminarProducto}
           usuarios={usuarios}
           onUsuarios={setUsuarios}
         />
-      ) : (
+      ) : !cargandoProductos && !errorProductos ? (
         <Inicio
           productos={productos}
           onAgregar={manejarAgregar}
         />
-      )}
+      ) : null}
 
       {/* Pie de página */}
       <Footer
